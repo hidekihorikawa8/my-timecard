@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173b32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>自分用タイムカード</title>
+<style>
+:root{--green:#173b32;--mint:#e8f2ee;--line:#d9e2de;--ink:#17221e;--muted:#68756f;--bg:#f4f7f5}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+header{background:var(--green);color:white;padding:22px 18px 18px} header h1{font-size:21px;margin:0 0 4px} header p{margin:0;color:#d6e6df;font-size:12px}
+main{max-width:760px;margin:0 auto;padding:14px 12px 40px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px;box-shadow:0 2px 8px #173b3208}
+h2{font-size:16px;margin:0 0 12px}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1;min-width:0}
+label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}
+input,textarea,select{width:100%;border:1px solid #cbd7d1;border-radius:10px;padding:11px 10px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+button{border:0;border-radius:11px;padding:12px 13px;font:inherit;font-weight:650;cursor:pointer}
+.primary{background:var(--green);color:white}.soft{background:var(--mint);color:var(--green)}.danger{background:#fff0ee;color:#a5362b}.small{padding:8px 10px;font-size:13px}
+.timegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.status{font-size:12px;background:var(--mint);color:var(--green);padding:6px 10px;border-radius:30px;display:inline-block}
+.site{border:1px solid var(--line);border-radius:12px;padding:11px;margin:9px 0}.sitehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:650;font-size:13px}
+.sitegrid{display:grid;grid-template-columns:1fr;gap:8px}
+.muted{font-size:12px;color:var(--muted)} .toolbar{display:flex;gap:8px;flex-wrap:wrap}.toolbar button{flex:1}
+#history{font-size:13px}.historyrow{padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:8px}
+@media(min-width:600px){.sitegrid{grid-template-columns:1fr 1fr}.sitegrid .wide{grid-column:1/-1}}
+@media print{
+ @page{size:A4 portrait;margin:10mm}
+ body{background:white;color:#111;font-size:10px} header,.noprint,#editor{display:none!important}
+ #printReport{display:block!important} #printReport h1{font-size:17px;margin:0 0 4px}
+ #printReport .meta{font-size:10px;margin-bottom:8px}
+ table{width:100%;border-collapse:collapse;table-layout:fixed}
+ th,td{border:1px solid #777;padding:4px 5px;vertical-align:top;overflow-wrap:anywhere}
+ th{background:#eee} th:nth-child(1){width:12%} th:nth-child(2),th:nth-child(3){width:11%} th:nth-child(4){width:11%} th:nth-child(5){width:55%}
+ tr{break-inside:avoid}
+ .siteprint{margin:0 0 3px}
+}
+#printReport{display:none}
+</style>
+</head>
+<body>
+<header><h1>自分用タイムカード</h1><p>出勤・退勤・休憩・現場記録をスマホで管理</p></header>
+<main>
+<section class="card noprint">
+ <h2>記録する日</h2>
+ <div class="row">
+  <div><label for="workDate">日付</label><input id="workDate" type="date"></div>
+  <div><label>記録状態</label><div id="status" class="status">未打刻</div></div>
+ </div>
+ <p class="muted">日付を選ぶと、その日の記録を表示・編集できます。</p>
+</section>
+<section class="card noprint" id="editor">
+ <h2>勤務時刻</h2>
+ <div class="timegrid">
+  <div><label for="clockIn">出勤</label><input id="clockIn" type="time"></div>
+  <div><label for="clockOut">退勤</label><input id="clockOut" type="time"></div>
+  <div><label for="breakIn">休憩開始</label><input id="breakIn" type="time"></div>
+  <div><label for="breakOut">休憩終了</label><input id="breakOut" type="time"></div>
+ </div>
+ <div class="actions">
+  <button class="primary" id="btnIn">出勤時刻を記録</button>
+  <button class="primary" id="btnOut">退勤時刻を記録</button>
+  <button class="soft" id="btnBreakIn">休憩開始を記録</button>
+  <button class="soft" id="btnBreakOut">休憩終了を記録</button>
+ </div>
+ <p class="muted">ボタンを押すと現在時刻が入ります。時刻はあとから手入力で修正できます。</p>
+</section>
+<section class="card noprint">
+ <div class="row"><h2 style="margin:0">現場・作業内容</h2><button class="soft small" id="addSite">＋ 現場を追加</button></div>
+ <div id="sites"></div>
+ <button class="primary" style="width:100%;margin-top:8px" id="saveDay">この日の記録を保存</button>
+ <p id="saveMsg" class="muted" aria-live="polite"></p>
+</section>
+<section class="card noprint">
+ <h2>月末PDF</h2>
+ <div class="row">
+  <div><label for="month">対象月</label><input id="month" type="month"></div>
+  <div style="display:flex;align-items:end"><button class="primary" style="width:100%" id="pdf">月間PDFを作成</button></div>
+ </div>
+ <p class="muted">PDF作成を押すと印刷画面が開きます。Androidでは「PDFとして保存」を選んでください。</p>
+</section>
+<section class="card noprint">
+ <h2>保存済みの日</h2><div id="history"></div>
+ <p class="muted">記録はこのスマホのブラウザ内に保存されます。同じブラウザで開いてください。ブラウザのデータ消去や機種変更の前にPDFで保存してください。</p>
+</section>
+<div id="printReport"></div>
+<footer class="noprint">個人用タイムカード</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='my_timecard_records_v1';
+let records=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(records))}
+function today(){let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function blank(){return {clockIn:'',clockOut:'',breakIn:'',breakOut:'',sites:[]}}
+function current(){return records[$('workDate').value]||blank()}
+function timeNow(){let d=new Date();return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function updateStatus(){let r=readForm();let s=r.clockOut?'退勤済み':r.breakIn&&!r.breakOut?'休憩中':r.clockIn?'勤務中':'未打刻';$('status').textContent=s}
+function readForm(){return {clockIn:$('clockIn').value,clockOut:$('clockOut').value,breakIn:$('breakIn').value,breakOut:$('breakOut').value,sites:[...document.querySelectorAll('.site')].map(el=>({name:el.querySelector('.sname').value.trim(),work:el.querySelector('.swork').value.trim()})).filter(x=>x.name||x.work)}}
+function addSite(data={}){let el=document.createElement('div');el.className='site';el.innerHTML=`<div class="sitehead"><span>現場</span><button type="button" class="danger small remove">削除</button></div><div class="sitegrid"><div><label>現場名・住所</label><input class="sname" placeholder="例：本庄市○○町" value="${esc(data.name)}"></div><div><label>作業内容</label><input class="swork" placeholder="例：残置物回収・草刈り" value="${esc(data.work)}"></div></div>`;el.querySelector('.remove').onclick=()=>el.remove();$('sites').appendChild(el)}
+function fill(){let r=current();$('clockIn').value=r.clockIn||'';$('clockOut').value=r.clockOut||'';$('breakIn').value=r.breakIn||'';$('breakOut').value=r.breakOut||'';$('sites').innerHTML='';(r.sites||[]).forEach(addSite);updateStatus();$('saveMsg').textContent=''}
+function save(){let date=$('workDate').value;if(!date)return;records[date]=readForm();persist();updateStatus();renderHistory();$('saveMsg').textContent='保存しました。'}
+function stamp(id){$(id).value=timeNow();updateStatus();save()}
+$('workDate').value=today();$('month').value=today().slice(0,7);fill();
+$('workDate').addEventListener('change',fill);
+$('btnIn').onclick=()=>stamp('clockIn');$('btnOut').onclick=()=>stamp('clockOut');$('btnBreakIn').onclick=()=>stamp('breakIn');$('btnBreakOut').onclick=()=>stamp('breakOut');
+$('addSite').onclick=()=>addSite();$('saveDay').onclick=save;
+['clockIn','clockOut','breakIn','breakOut'].forEach(id=>$(id).addEventListener('change',updateStatus));
+function renderHistory(){let dates=Object.keys(records).sort().reverse();$('history').innerHTML=dates.length?dates.map(d=>`<div class="historyrow"><span>${d}　${esc(records[d].clockIn||'--:--')}〜${esc(records[d].clockOut||'--:--')}　現場${(records[d].sites||[]).length}件</span><button class="soft small" data-date="${d}">開く</button></div>`).join(''):'<p class="muted">まだ記録はありません。</p>';document.querySelectorAll('[data-date]').forEach(b=>b.onclick=()=>{$('workDate').value=b.dataset.date;fill();window.scrollTo({top:0,behavior:'smooth'})})}
+renderHistory();
+function fmtDate(date){let d=new Date(date+'T12:00:00');return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`}
+$('pdf').onclick=()=>{
+ save();let m=$('month').value;if(!m)return;let [y,mo]=m.split('-').map(Number);let days=new Date(y,mo,0).getDate();let rows='';
+ for(let n=1;n<=days;n++){let d=`${y}-${String(mo).padStart(2,'0')}-${String(n).padStart(2,'0')}`,r=records[d]||blank();let siteText=(r.sites||[]).map((s,i)=>`<div class="siteprint">${i+1}. ${esc(s.name||'現場名未入力')}：${esc(s.work||'作業内容未入力')}</div>`).join('');rows+=`<tr><td>${fmtDate(d)}</td><td>${esc(r.clockIn||'')}</td><td>${esc(r.clockOut||'')}</td><td>${r.breakIn||r.breakOut?esc((r.breakIn||'')+'〜'+(r.breakOut||'')):''}</td><td>${siteText}</td></tr>`}
+ $('printReport').innerHTML=`<h1>タイムカード　${y}年${mo}月</h1><div class="meta">出勤・退勤・休憩・現場／作業内容</div><table><thead><tr><th>日付</th><th>出勤</th><th>退勤</th><th>休憩</th><th>現場・作業内容</th></tr></thead><tbody>${rows}</tbody></table>`;
+ window.print();
+};
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+</body>
+</html>
